@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/dhikrs.dart';
 import '../data/gardens.dart';
 import '../l10n/strings.dart';
+import '../logic/tree_rules.dart';
 
 /// Весь прогресс игрока. Пока хранится только на телефоне.
 /// Позже сюда подключим Firebase (вход + облако).
@@ -18,6 +21,14 @@ class GameState extends ChangeNotifier {
   int streak = 0;
   String? lastDay;
   int todayCount = 0;
+
+  /// Дерево: сколько зикров «вложено» в дерево, когда был последний,
+  /// насколько оно увяло (0 здоровое, 1 засохло) и какой зикр читаем сейчас.
+  int treeTaps = 0;
+  int lastTapMs = 0;
+  double wilt = 0;
+  String dhikrId = 'subhanallah';
+  String? firstDay;
 
   SharedPreferences? _prefs;
 
@@ -35,8 +46,15 @@ class GameState extends ChangeNotifier {
       streak = m['streak'] ?? 0;
       lastDay = m['lastDay'];
       todayCount = m['today'] ?? 0;
+      treeTaps = m['treeTaps'] ?? 0;
+      lastTapMs = m['lastTapMs'] ?? 0;
+      wilt = (m['wilt'] ?? 0).toDouble();
+      dhikrId = m['dhikrId'] ?? 'subhanallah';
+      firstDay = m['firstDay'];
     }
+    firstDay ??= _day(DateTime.now());
     _rollDay();
+    refreshWilt();
     notifyListeners();
   }
 
@@ -53,6 +71,11 @@ class GameState extends ChangeNotifier {
         'streak': streak,
         'lastDay': lastDay,
         'today': todayCount,
+        'treeTaps': treeTaps,
+        'lastTapMs': lastTapMs,
+        'wilt': wilt,
+        'dhikrId': dhikrId,
+        'firstDay': firstDay,
       }),
     );
   }
@@ -69,6 +92,12 @@ class GameState extends ChangeNotifier {
   }
 
   void addDhikr(String id, int dropValue) {
+    _countDhikr(id, dropValue);
+    _save();
+    notifyListeners();
+  }
+
+  void _countDhikr(String id, int dropValue) {
     final today = _day(DateTime.now());
     if (lastDay != today) {
       _rollDay();
@@ -79,7 +108,56 @@ class GameState extends ChangeNotifier {
     todayCount++;
     perDhikr[id] = (perDhikr[id] ?? 0) + 1;
     drops += dropValue;
+  }
+
+  // ---------- Дерево ----------
+
+  Dhikr get dhikr => dhikrs.firstWhere((d) => d.id == dhikrId, orElse: () => dhikrs.first);
+  int get treeLevel => TreeRules.levelFor(treeTaps);
+  double get levelProgress => TreeRules.progressFor(treeTaps);
+  double get growth => TreeRules.growthFor(treeTaps);
+  bool get treeMaxed => treeLevel >= TreeRules.maxLevel;
+
+  /// Пересчитать увядание по времени простоя (при старте и возврате в приложение).
+  void refreshWilt() {
+    if (lastTapMs == 0) return;
+    final idle = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch - lastTapMs);
+    final w = max(wilt, TreeRules.wiltFor(idle));
+    if (w != wilt) {
+      wilt = w;
+      notifyListeners();
+    }
+  }
+
+  /// Один зикр на дереве. Возвращает true, если открылся новый уровень.
+  bool tapTree() {
+    final before = treeLevel;
+    _countDhikr(dhikr.id, dhikr.drops);
+    if (!treeMaxed) treeTaps++;
+    lastTapMs = DateTime.now().millisecondsSinceEpoch;
+    wilt = max(0, wilt - TreeRules.healPerTap);
     _save();
+    notifyListeners();
+    return treeLevel > before;
+  }
+
+  void setDhikr(String id) {
+    dhikrId = id;
+    _save();
+    notifyListeners();
+  }
+
+  /// Только для демо: +1 уровень дерева, чтобы быстро посмотреть рост.
+  void demoLevelUp() {
+    if (treeMaxed) return;
+    treeTaps = (treeLevel + 1) * TreeRules.tapsPerLevel;
+    _save();
+    notifyListeners();
+  }
+
+  /// Только для демо: показать увядшее дерево.
+  void demoWilt() {
+    wilt = wilt > 0 ? 0 : 1;
     notifyListeners();
   }
 

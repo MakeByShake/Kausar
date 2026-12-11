@@ -1,14 +1,15 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'screens/home_screen.dart';
+import 'screens/root_screen.dart';
 import 'state/game_state.dart';
 import 'widgets/sprites.dart';
+import 'widgets/tree_view.dart';
 
 final game = GameState();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([game.load(), Sprites.preload()]);
+  await Future.wait([game.load(), Sprites.preload(), TreeFrames.preload()]);
   runApp(const KausarApp());
 }
 
@@ -38,7 +39,7 @@ class KausarApp extends StatelessWidget {
           ),
         );
       }),
-      home: const HomeScreen(),
+      home: const RootScreen(),
     );
   }
 }
