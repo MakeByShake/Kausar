@@ -125,7 +125,8 @@ class _TreeScreenState extends State<TreeScreen> with WidgetsBindingObserver {
           body: Stack(children: [
             Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [sky.top, sky.bottom])))),
             // Холмы и земля.
-            Positioned(left: -80, right: -80, bottom: 0, height: 190, child: CustomPaint(painter: _HillsPainter(sky.hillBack, sky.hillFront))),
+            // Чем больше дерево, тем ниже и мельче холмы: ощущение исполина.
+            Positioned(left: -80, right: -80, bottom: 0, height: 190 * (1 - .55 * g), child: CustomPaint(painter: _HillsPainter(sky.hillBack, sky.hillFront))),
             SafeArea(
               child: Column(children: [
                 Padding(
@@ -248,11 +249,16 @@ class _Sky {
   final Color top, bottom, hillBack, hillFront;
 
   static _Sky of(double g, double wilt) {
-    const a = _Sky(Color(0xFF8FD9F4), Color(0xFFE2F7FF), Color(0xFF8ED66B), Color(0xFF5BC25A));
-    const b = _Sky(Color(0xFF3FA9EE), Color(0xFFBDEBFF), Color(0xFF6CCB5F), Color(0xFF3FAF4F));
-    const c = _Sky(Color(0xFF3A2470), Color(0xFFFFB454), Color(0xFFC79A3C), Color(0xFF8E6B22));
+    // Утро → день → волшебные сумерки → золотая ночь.
+    const stops = [
+      _Sky(Color(0xFF8FD9F4), Color(0xFFE2F7FF), Color(0xFF8ED66B), Color(0xFF5BC25A)),
+      _Sky(Color(0xFF3FA9EE), Color(0xFFBDEBFF), Color(0xFF6CCB5F), Color(0xFF3FAF4F)),
+      _Sky(Color(0xFF1E2A6E), Color(0xFFB07BD8), Color(0xFF3F8F7A), Color(0xFF2B6B5A)),
+      _Sky(Color(0xFF150F3A), Color(0xFFF2A14E), Color(0xFFB08A3A), Color(0xFF7A5E22)),
+    ];
     _Sky mix(_Sky x, _Sky y, double t) => _Sky(Color.lerp(x.top, y.top, t)!, Color.lerp(x.bottom, y.bottom, t)!, Color.lerp(x.hillBack, y.hillBack, t)!, Color.lerp(x.hillFront, y.hillFront, t)!);
-    var s = g < .5 ? mix(a, b, g * 2) : mix(b, c, ((g - .5) / .5).clamp(0, 1));
+    final pos = (g * 3).clamp(0.0, 2.999);
+    var s = mix(stops[pos.floor()], stops[pos.floor() + 1], pos - pos.floor());
     if (wilt > 0) s = mix(s, const _Sky(Color(0xFF9FB3C8), Color(0xFFE6E2D6), Color(0xFFB8A96A), Color(0xFF9B8A4E)), wilt * .7);
     return s;
   }
