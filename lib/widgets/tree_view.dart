@@ -10,20 +10,24 @@ import 'tree_painter.dart';
 class TreeFrames {
   TreeFrames._();
   static const dir = 'assets/tree';
-  static final Set<int> _levels = {};
+  static final Map<int, String> _files = {};
 
-  static String file(int level) => '$dir/tree_${level.toString().padLeft(3, '0')}.png';
+  /// Путь к кадру уровня (png, webp или jpg — что лежит в папке).
+  static String file(int level) => _files[level] ?? '$dir/tree_${level.toString().padLeft(3, '0')}.png';
 
   static Future<void> preload() async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-    final re = RegExp(r'tree_(\d{3})\.png$');
+    final re = RegExp(r'tree_(\d{3})\.(png|webp|jpg)$');
     for (final a in manifest.listAssets()) {
       final m = re.firstMatch(a);
-      if (a.startsWith('$dir/') && m != null) _levels.add(int.parse(m.group(1)!));
+      if (a.startsWith('$dir/') && m != null) _files[int.parse(m.group(1)!)] = a;
     }
   }
 
-  static bool has(int level) => _levels.contains(level);
+  static bool has(int level) => _files.containsKey(level);
+
+  /// Есть ли вообще кадры от художника/ИИ.
+  static bool get any => _files.isNotEmpty;
 }
 
 /// Дерево с покачиванием: от тапа ([bump] меняется) и слегка само по себе.
@@ -83,7 +87,7 @@ class _TreeViewState extends State<TreeView> with SingleTickerProviderStateMixin
         transform: Matrix4.identity()
           ..scaleByDouble(pop, pop, 1, 1)
           ..rotateZ(sway),
-        child: Image.asset(TreeFrames.file(widget.level), fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+        child: Image.asset(TreeFrames.file(widget.level), fit: BoxFit.cover, gaplessPlayback: true, filterQuality: FilterQuality.medium),
       );
     }
     return Transform(

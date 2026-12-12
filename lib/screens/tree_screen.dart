@@ -121,12 +121,14 @@ class _TreeScreenState extends State<TreeScreen> with WidgetsBindingObserver {
         final g = game.growth;
         final level = game.treeLevel;
         final sky = _Sky.of(g, game.wilt);
+        // Кадры от ИИ (assets/tree/) идут со своим небом на весь экран.
+        final framed = TreeFrames.has(level);
         return Scaffold(
           body: Stack(children: [
-            Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [sky.top, sky.bottom])))),
-            // Холмы и земля.
-            // Чем больше дерево, тем ниже и мельче холмы: ощущение исполина.
-            Positioned(left: -80, right: -80, bottom: 0, height: 190 * (1 - .55 * g), child: CustomPaint(painter: _HillsPainter(sky.hillBack, sky.hillFront))),
+            Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: framed ? const [Color(0xFF0B1030), Color(0xFF2A1A3F)] : [sky.top, sky.bottom])))),
+            if (framed) Positioned.fill(child: TreeView(growth: g, level: level, wilt: game.wilt, bump: _bump)),
+            // Холмы и земля. Чем больше дерево, тем ниже и мельче холмы: ощущение исполина.
+            if (!framed) Positioned(left: -80, right: -80, bottom: 0, height: 190 * (1 - .55 * g), child: CustomPaint(painter: _HillsPainter(sky.hillBack, sky.hillFront))),
             SafeArea(
               child: Column(children: [
                 Padding(
@@ -146,7 +148,7 @@ class _TreeScreenState extends State<TreeScreen> with WidgetsBindingObserver {
                     behavior: HitTestBehavior.opaque,
                     onTapDown: _onTap,
                     child: Stack(children: [
-                      Positioned.fill(child: TreeView(growth: g, level: level, wilt: game.wilt, bump: _bump)),
+                      if (!framed) Positioned.fill(child: TreeView(growth: g, level: level, wilt: game.wilt, bump: _bump)),
                       for (final f in _floats)
                         Positioned(
                           key: ValueKey(f.key),
